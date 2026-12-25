@@ -52,7 +52,62 @@
             color: #0f172a;
             box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
         }
+    
+        html.dark {
+            color-scheme: dark;
+            --studio-bg:#030306; --studio-panel:#0b0d19; --studio-line:#20274c;
+            --studio-ink:#f1f5ff; --studio-muted:#a5b0d0;
+        }
+        html.dark body {
+            background:radial-gradient(ellipse 80% 55% at 15% -5%,#11224d 0%,transparent 55%),
+              radial-gradient(ellipse 75% 55% at 88% 0%,#221144 0%,transparent 55%),
+              linear-gradient(180deg,#05060d 0%,#030306 52%,#070510 100%) !important;
+            color:var(--studio-ink);
+        }
+        html.dark .bg-white {background-color:var(--studio-panel) !important}
+        html.dark [class~="bg-slate-50"], html.dark [class~="bg-slate-100"] {
+            background-color:#10152b !important;
+        }
+        html.dark aside, html.dark main > .bg-white {
+            background:linear-gradient(145deg,#0b0e1d,#090b16 55%,#100b21) !important;
+            border-color:var(--studio-line) !important;
+        }
+        html.dark [class*="border-slate-"] {border-color:var(--studio-line) !important}
+        html.dark [class~="text-slate-900"], html.dark [class~="text-slate-700"],
+        html.dark [class~="text-slate-600"] {color:var(--studio-ink) !important}
+        html.dark [class~="text-slate-500"], html.dark [class~="text-slate-400"] {
+            color:var(--studio-muted) !important;
+        }
+        html.dark .tab-active {background:#19234a !important;color:#e0e7ff !important}
+        html.dark [class~="bg-indigo-50/60"], html.dark [class~="bg-indigo-50/40"] {
+            background:linear-gradient(135deg,#172554,#2e1065) !important;
+        }
+        html.dark [class~="text-indigo-700"] {color:#c7d2fe !important}
+        html.dark .chart-type-btn:hover, html.dark .theme-btn:hover {
+            background-color:#182042 !important;
+        }
+        html.dark input, html.dark select, html.dark textarea {
+            color:var(--studio-ink); background-color:#0e1224; border-color:#283161;
+        }
+        html.dark ::-webkit-scrollbar-thumb {background:#3b4682}
+        .studio-theme-toggle {
+            display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+            border:1px solid #d8dff7;border-radius:999px;padding:6px 9px;
+            background:#f5f3ff;color:#3730a3;font-size:11px;cursor:pointer;
+        }
+        .studio-theme-track {display:inline-flex;align-items:center;width:36px;height:20px;
+            padding:2px;border-radius:999px;background:#cbd5e1}
+        .studio-theme-knob {width:16px;height:16px;border-radius:50%;background:white;transition:transform .18s}
+        html.dark .studio-theme-toggle {background:linear-gradient(135deg,#111936,#1f133d);color:#e0e7ff;border-color:#3b4682}
+        html.dark .studio-theme-track {background:linear-gradient(90deg,#3b82f6,#8b5cf6)}
+        html.dark .studio-theme-knob {transform:translateX(16px);background:#05060d}
+        .studio-theme-toggle:focus-visible {outline:2px solid #818cf8;outline-offset:3px}
+
     </style>
+<script>
+        try { document.documentElement.classList.toggle('dark', localStorage.getItem('ledger-theme-v2') !== 'light'); }
+        catch { document.documentElement.classList.add('dark'); }
+    </script>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-700">
 
@@ -83,6 +138,10 @@
                         <p class="text-xs text-slate-500">Interactive Data Visualizer</p>
                     </div>
                 </div>
+                <button type="button" id="studioThemeToggle" class="studio-theme-toggle" role="switch" aria-label="Dark theme" aria-checked="true">
+                    <span class="studio-theme-track" aria-hidden="true"><span class="studio-theme-knob"></span></span>
+                    <span id="studioThemeLabel">Dark</span>
+                </button>
             </div>
 
             <div class="px-5 pt-3 shrink-0 flex items-center justify-between gap-3">
@@ -528,6 +587,7 @@
          * Build and render the Chart.js instance
          */
         function renderChart() {
+            const dark = document.documentElement.classList.contains('dark');
             scheduleSave();
             const ctx = document.getElementById('myChart').getContext('2d');
             const palette = COLOR_THEMES[state.theme];
@@ -567,7 +627,7 @@
                         : isCircular
                             ? bgColors.map(c => hexToRgba(c, 0.88))
                             : bgColors,
-                borderColor: isCircular ? '#ffffff' : borderColors,
+                borderColor: isCircular ? (dark ? '#0b0d19' : '#ffffff') : borderColors,
                 borderWidth: isCircular ? 2 : (isLine || isRadar ? 2.5 : 0),
                 borderRadius: state.type === 'bar' ? 6 : 0,
                 tension: (isLine || isRadar) && state.smoothCurve ? 0.38 : 0,
@@ -582,20 +642,20 @@
             const scales = {};
             if (isRadar || state.type === 'polarArea') {
                 scales.r = {
-                    grid: { display: state.showGrid, color: '#e2e8f0' },
-                    angleLines: { display: state.showGrid, color: '#e2e8f0' },
-                    ticks: { backdropColor: 'transparent', font: { family: 'Inter', size: 11 } }
+                    grid: { display: state.showGrid, color: dark ? '#29345b' : '#e2e8f0' },
+                    angleLines: { display: state.showGrid, color: dark ? '#29345b' : '#e2e8f0' },
+                    ticks: { color: dark ? '#a5b0d0' : '#64748b', backdropColor: 'transparent', font: { family: 'Inter', size: 11 } }
                 };
             } else if (!isCircular) {
                 scales.x = {
                     grid: { display: false },
-                    ticks: { color: '#475569', font: { family: 'Inter', size: 12 } }
+                    ticks: { color: dark ? '#cbd5e1' : '#475569', font: { family: 'Inter', size: 12 } }
                 };
                 scales.y = {
                     beginAtZero: true,
-                    grid: { display: state.showGrid, color: '#f1f5f9' },
+                    grid: { display: state.showGrid, color: dark ? '#20274c' : '#f1f5f9' },
                     border: { display: false },
-                    ticks: { color: '#64748b', font: { family: 'Inter', size: 12 } }
+                    ticks: { color: dark ? '#a5b0d0' : '#64748b', font: { family: 'Inter', size: 12 } }
                 };
             }
 
@@ -617,7 +677,7 @@
                                 usePointStyle: true,
                                 boxWidth: 8,
                                 padding: 16,
-                                color: '#334155',
+                                color: dark ? '#e2e8f0' : '#334155',
                                 font: { family: 'Inter', size: 12, weight: '500' }
                             }
                         },
@@ -840,7 +900,7 @@
                 exportCanvas.width = srcCanvas.width;
                 exportCanvas.height = srcCanvas.height;
                 const eCtx = exportCanvas.getContext('2d');
-                eCtx.fillStyle = '#ffffff';
+                eCtx.fillStyle = document.documentElement.classList.contains('dark') ? '#0b0d19' : '#ffffff';
                 eCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
                 eCtx.drawImage(srcCanvas, 0, 0);
 
@@ -855,6 +915,25 @@
 
         // Initialize application
         window.addEventListener('DOMContentLoaded', () => {
+            const toggle = document.getElementById('studioThemeToggle');
+            const applyTheme = () => {
+                const dark = document.documentElement.classList.contains('dark');
+                toggle.setAttribute('aria-checked', String(dark));
+                document.getElementById('studioThemeLabel').textContent = dark ? 'Dark' : 'Light';
+            };
+            applyTheme();
+            toggle.addEventListener('click', () => {
+                const dark = document.documentElement.classList.toggle('dark');
+                try { localStorage.setItem('ledger-theme-v2', dark ? 'dark' : 'light'); } catch {}
+                applyTheme();
+                renderChart();
+            });
+            window.addEventListener('storage', event => {
+                if (event.key !== 'ledger-theme-v2') return;
+                document.documentElement.classList.toggle('dark', event.newValue !== 'light');
+                applyTheme();
+                renderChart();
+            });
             restoreProject();
             initAutoSave();
             initEvents();
