@@ -24,6 +24,9 @@
         }
     </script>
     
+    <!-- SheetJS reads Excel workbooks locally in the browser. -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
     <!-- Chart.js via CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     
@@ -95,7 +98,7 @@
                 <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl text-xs font-medium text-slate-600">
                     <button type="button" data-tab="data" class="tab-btn tab-active py-2 rounded-lg transition-all">Data</button>
                     <button type="button" data-tab="style" class="tab-btn py-2 rounded-lg transition-all">Style</button>
-                    <button type="button" data-tab="import" class="tab-btn py-2 rounded-lg transition-all">Samples / CSV</button>
+                    <button type="button" data-tab="import" class="tab-btn py-2 rounded-lg transition-all">Excel Upload</button>
                 </div>
             </div>
 
@@ -221,43 +224,29 @@
                     </div>
                 </div>
 
-                <!-- TAB 3: Samples & CSV Import -->
+                <!-- TAB 3: Excel Import -->
                 <div id="tab-import" class="tab-panel hidden space-y-4">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Load Sample Dataset</label>
-                        <div class="space-y-2">
-                            <button type="button" data-sample="sales" class="sample-btn w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition-all flex items-center justify-between group">
-                                <div>
-                                    <div class="text-sm font-semibold text-slate-800 group-hover:text-indigo-700">Monthly Sales</div>
-                                    <div class="text-xs text-slate-500">Bar chart • 8 months revenue data</div>
-                                </div>
-                                <svg class="w-4 h-4 text-slate-400 group-hover:text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                            </button>
-                            <button type="button" data-sample="expenses" class="sample-btn w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition-all flex items-center justify-between group">
-                                <div>
-                                    <div class="text-sm font-semibold text-slate-800 group-hover:text-indigo-700">Expense Breakdown</div>
-                                    <div class="text-xs text-slate-500">Doughnut chart • Department budgets</div>
-                                </div>
-                                <svg class="w-4 h-4 text-slate-400 group-hover:text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                            </button>
-                            <button type="button" data-sample="traffic" class="sample-btn w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition-all flex items-center justify-between group">
-                                <div>
-                                    <div class="text-sm font-semibold text-slate-800 group-hover:text-indigo-700">Website Traffic</div>
-                                    <div class="text-xs text-slate-500">Line chart • Weekly unique visitors</div>
-                                </div>
-                                <svg class="w-4 h-4 text-slate-400 group-hover:text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                            </button>
-                        </div>
+                        <label for="excel-file" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Upload Excel sheet</label>
+                        <p class="text-xs text-slate-500 mb-3">Choose an .xlsx or .xls file. Your workbook is read in this browser.</p>
+                        <input id="excel-file" type="file" accept=".xlsx,.xls" class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:font-semibold file:text-indigo-700">
                     </div>
-
-                    <div class="pt-3 border-t border-slate-100">
-                        <label for="csv-input" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Paste CSV Data</label>
-                        <p class="text-xs text-slate-500 mb-2">One row per line in <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">Label, Value</code> format.</p>
-                        <textarea id="csv-input" rows="5" placeholder="Apples, 45&#10;Bananas, 32&#10;Cherries, 68" class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none"></textarea>
-                        <button type="button" id="import-csv-btn" class="mt-2 w-full py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition-colors">
-                            Apply CSV Data
-                        </button>
+                    <div id="excel-options" class="hidden space-y-3">
+                        <label class="block text-xs font-semibold text-slate-600">Worksheet
+                            <select id="excel-sheet" class="mt-1 block w-full rounded-lg border border-slate-200 bg-white p-2 text-sm"></select>
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-slate-700">
+                            <input id="excel-header" type="checkbox" class="rounded text-indigo-600"> First row contains headers
+                        </label>
+                        <label class="block text-xs font-semibold text-slate-600">Label column
+                            <select id="excel-label-column" class="mt-1 block w-full rounded-lg border border-slate-200 bg-white p-2 text-sm"></select>
+                        </label>
+                        <label class="block text-xs font-semibold text-slate-600">Value / change column
+                            <select id="excel-value-column" class="mt-1 block w-full rounded-lg border border-slate-200 bg-white p-2 text-sm"></select>
+                        </label>
+                        <button id="excel-import" type="button" class="w-full rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Import into chart</button>
                     </div>
+                    <p id="excel-status" role="status" class="text-xs text-slate-600"></p>
                 </div>
 
             </div>
@@ -747,53 +736,101 @@
                 });
             });
 
-            // Sample dataset buttons
-            document.querySelectorAll('.sample-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const sample = SAMPLE_DATASETS[btn.dataset.sample];
-                    if (!sample) return;
-                    state.type = sample.type;
-                    state.title = sample.title;
-                    state.datasetLabel = sample.label;
-                    state.theme = sample.theme;
-                    state.rows = JSON.parse(JSON.stringify(sample.rows));
+            // Excel files are parsed locally. Import replaces the current chart rows.
+            let workbook = null;
+            let fileReadId = 0;
+            const fileInput = document.getElementById('excel-file');
+            const sheetSelect = document.getElementById('excel-sheet');
+            const header = document.getElementById('excel-header');
+            const labelSelect = document.getElementById('excel-label-column');
+            const valueSelect = document.getElementById('excel-value-column');
+            const options = document.getElementById('excel-options');
+            const status = document.getElementById('excel-status');
 
-                    document.getElementById('chart-title-input').value = state.title;
-                    document.getElementById('dataset-label-input').value = state.datasetLabel;
-                    updateChartTypeButtons();
-                    updateThemeButtons();
-                    renderDataRows();
-                    renderChart();
-                    showToast(`Loaded "${sample.title}"`);
+            function sheetRows() {
+                if (!workbook) return [];
+                return XLSX.utils.sheet_to_json(workbook.Sheets[sheetSelect.value], {
+                    header: 1, raw: true, defval: '', blankrows: false
                 });
-            });
+            }
 
-            // CSV Import
-            document.getElementById('import-csv-btn').addEventListener('click', () => {
-                const raw = document.getElementById('csv-input').value.trim();
-                if (!raw) {
-                    showToast('Please paste CSV rows first');
-                    return;
-                }
-                const parsed = [];
-                raw.split(/\r?\n/).forEach(line => {
-                    const parts = line.split(',');
-                    if (parts.length >= 2) {
-                        const label = parts[0].trim();
-                        const val = parseFloat(parts[1].trim());
-                        if (label && !isNaN(val)) {
-                            parsed.push({ label, value: val });
-                        }
+            function numericCell(value) {
+                if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+                if (typeof value !== 'string' || !value.trim()) return null;
+                const number = Number(value.trim().replace(/,/g, ''));
+                return Number.isFinite(number) ? number : null;
+            }
+
+            function configureSheet() {
+                const rows = sheetRows();
+                const count = rows.reduce((max, row) => Math.max(max, row.length), 0);
+                header.checked = !!rows.length && numericCell(rows[0][1]) === null;
+                for (const select of [labelSelect, valueSelect]) {
+                    select.replaceChildren();
+                    for (let i = 0; i < count; i++) {
+                        const cell = header.checked ? String(rows[0][i] ?? '').trim() : '';
+                        select.add(new Option(cell || 'Column ' + (i + 1), String(i)));
                     }
-                });
-                if (parsed.length === 0) {
-                    showToast('No valid "Label, Value" rows found');
+                }
+                valueSelect.value = count > 1 ? '1' : '0';
+                updateExcelStatus();
+            }
+
+            function importedRows() {
+                const rows = sheetRows().slice(header.checked ? 1 : 0);
+                const labelIndex = Number(labelSelect.value);
+                const valueIndex = Number(valueSelect.value);
+                return rows.map((row, index) => {
+                    const value = numericCell(row[valueIndex]);
+                    const label = String(row[labelIndex] ?? '').trim() || String(index + 1);
+                    return value === null ? null : { label, value };
+                }).filter(Boolean);
+            }
+
+            function updateExcelStatus() {
+                const count = importedRows().length;
+                status.textContent = count ? count + ' numeric rows ready to import.' : 'No numeric values in the selected column.';
+                document.getElementById('excel-import').disabled = !count;
+            }
+
+            fileInput.addEventListener('change', async () => {
+                const readId = ++fileReadId;
+                const file = fileInput.files[0];
+                workbook = null;
+                options.classList.add('hidden');
+                status.textContent = '';
+                if (!file) return;
+                if (!window.XLSX) {
+                    status.textContent = 'Excel reader could not load. Check your internet connection and refresh.';
                     return;
                 }
-                state.rows = parsed;
+                try {
+                    const data = await file.arrayBuffer();
+                    if (readId !== fileReadId) return;
+                    workbook = XLSX.read(data, { type: 'array' });
+                    sheetSelect.replaceChildren();
+                    for (const name of workbook.SheetNames) sheetSelect.add(new Option(name, name));
+                    if (!workbook.SheetNames.length) throw new Error('No worksheets');
+                    options.classList.remove('hidden');
+                    configureSheet();
+                } catch (error) {
+                    if (readId !== fileReadId) return;
+                    workbook = null;
+                    options.classList.add('hidden');
+                    status.textContent = 'Could not read this Excel file. Please choose a valid workbook.';
+                }
+            });
+            sheetSelect.addEventListener('change', configureSheet);
+            for (const control of [header, labelSelect, valueSelect]) {
+                control.addEventListener('change', updateExcelStatus);
+            }
+            document.getElementById('excel-import').addEventListener('click', () => {
+                const rows = importedRows();
+                if (!rows.length) return;
+                state.rows = rows;
                 renderDataRows();
                 renderChart();
-                showToast(`Imported ${parsed.length} rows from CSV`);
+                showToast('Imported ' + rows.length + ' rows from Excel');
             });
 
             // Export PNG (renders onto a white background so transparent areas stay crisp)
