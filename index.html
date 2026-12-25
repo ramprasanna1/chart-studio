@@ -130,6 +130,10 @@
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="2" stroke-dasharray="4 2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 12L12 3M12 12l7.5 4.5M12 12L4.5 16.5"/></svg>
                             Polar Area
                         </button>
+                        <button type="button" data-type="pointChange" class="chart-type-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" stroke-linejoin="round" d="M3 20V8h5v12zm7-12V4h5v4zm7 12V12h5v8z"/></svg>
+                            Point Change
+                        </button>
                     </div>
                 </div>
 
@@ -143,6 +147,9 @@
                         </button>
                     </div>
 
+                    <p id="point-change-help" class="hidden text-xs text-slate-600">
+                        Enter signed changes in order. For example, 44 then -15 gives a running total of 29.
+                    </p>
                     <div class="space-y-2" id="data-rows-container">
                         <!-- Dynamic rows injected by JS -->
                     </div>
@@ -382,7 +389,7 @@
                 const raw = localStorage.getItem(SAVE_KEY);
                 if (raw) {
                     const saved = JSON.parse(raw);
-                    const types = ['bar', 'line', 'pie', 'doughnut', 'radar', 'polarArea'];
+                    const types = ['bar', 'line', 'pie', 'doughnut', 'radar', 'polarArea', 'pointChange'];
                     if (saved && Array.isArray(saved.rows) && saved.rows.length &&
                         saved.rows.every(row => row && typeof row.label === 'string' && Number.isFinite(row.value))) {
                         state.rows = saved.rows.map(row => ({ label: row.label, value: row.value }));
@@ -489,7 +496,7 @@
                     <input type="text" value="${row.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}" placeholder="Label"
                         data-index="${index}" data-field="label"
                         class="row-input flex-1 min-w-0 bg-white px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 focus:outline-none focus:border-indigo-500">
-                    <input type="number" step="any" value="${row.value}" placeholder="0"
+                    <input type="text" inputmode="decimal" aria-label="Value" value="${row.value}" placeholder="0"
                         data-index="${index}" data-field="value"
                         class="row-input w-20 bg-white px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 focus:outline-none focus:border-indigo-500 text-right">
                     <button type="button" data-remove="${index}" title="Remove row"
@@ -512,7 +519,7 @@
                         state.rows[idx].label = e.target.value;
                     } else {
                         const val = parseFloat(e.target.value);
-                        state.rows[idx].value = isNaN(val) ? 0 : val;
+                        state.rows[idx].value = Number.isFinite(val) ? val : 0;
                     }
                     renderChart();
                 });
@@ -541,11 +548,25 @@
             const labels = state.rows.map(r => r.label || 'Untitled');
             const values = state.rows.map(r => r.value);
 
+            const isPointChange = state.type === 'pointChange';
+            document.getElementById('point-change-help').classList.toggle('hidden', !isPointChange);
+            let running = 0;
+            const ranges = values.map(value => {
+                const start = running;
+                running += value;
+                return [start, running];
+            });
+            const finalTotal = running;
+            if (isPointChange) {
+                ranges.push([0, finalTotal]);
+                labels.push('Total');
+            }
+
             // Update header stats
             const total = values.reduce((sum, v) => sum + (Number(v) || 0), 0);
             document.getElementById('preview-heading').textContent = state.title || 'Untitled Chart';
             document.getElementById('preview-stats').textContent =
-                `${state.rows.length} data point${state.rows.length === 1 ? '' : 's'} • Total: ${total.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+                `${state.rows.length} data point${state.rows.length === 1 ? '' : 's'} • ${isPointChange ? 'Running total' : 'Total'}: ${total.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
             // Destroy existing chart before creating a new one
             if (chartInstance) {
@@ -563,8 +584,10 @@
 
             const datasetConfig = {
                 label: state.datasetLabel || 'Dataset',
-                data: values,
-                backgroundColor: isLine
+                data: isPointChange ? ranges : values,
+                backgroundColor: isPointChange
+                    ? [...values.map(value => value < 0 ? "#e11d48" : palette[0]), "#059669"]
+                    : isLine
                     ? hexToRgba(palette[0], state.fillArea ? 0.16 : 0)
                     : isRadar
                         ? hexToRgba(palette[0], state.fillArea ? 0.22 : 0)
@@ -573,7 +596,7 @@
                             : bgColors,
                 borderColor: isCircular ? '#ffffff' : borderColors,
                 borderWidth: isCircular ? 2 : (isLine || isRadar ? 2.5 : 0),
-                borderRadius: state.type === 'bar' ? 8 : 0,
+                borderRadius: state.type === 'bar' || isPointChange ? 6 : 0,
                 tension: (isLine || isRadar) && state.smoothCurve ? 0.38 : 0,
                 fill: (isLine || isRadar) ? state.fillArea : false,
                 pointBackgroundColor: '#ffffff',
@@ -604,7 +627,25 @@
             }
 
             chartInstance = new Chart(ctx, {
-                type: state.type,
+                type: isPointChange ? 'bar' : state.type,
+                plugins: isPointChange ? [{
+                    id: 'pointChangeConnectors',
+                    afterDatasetsDraw(chart) {
+                        const bars = chart.getDatasetMeta(0).data;
+                        const ctx = chart.ctx;
+                        ctx.save();
+                        ctx.strokeStyle = '#94a3b8';
+                        ctx.setLineDash([4, 3]);
+                        for (let i = 0; i < bars.length - 1; i++) {
+                            const y = chart.scales.y.getPixelForValue(ranges[i][1]);
+                            ctx.beginPath();
+                            ctx.moveTo(bars[i].x + bars[i].width / 2, y);
+                            ctx.lineTo(bars[i + 1].x - bars[i + 1].width / 2, y);
+                            ctx.stroke();
+                        }
+                        ctx.restore();
+                    }
+                }] : [],
                 data: {
                     labels,
                     datasets: [datasetConfig]
@@ -626,6 +667,14 @@
                             }
                         },
                         tooltip: {
+                            callbacks: isPointChange ? {
+                                label(context) {
+                                    const i = context.dataIndex;
+                                    if (i === values.length) return 'Total: ' + finalTotal;
+                                    const change = values[i];
+                                    return 'Change: ' + (change > 0 ? '+' : '') + change + ' • Running total: ' + ranges[i][1];
+                                }
+                            } : {},
                             backgroundColor: '#0f172a',
                             padding: 12,
                             cornerRadius: 10,
