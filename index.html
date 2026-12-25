@@ -130,10 +130,6 @@
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="2" stroke-dasharray="4 2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 12L12 3M12 12l7.5 4.5M12 12L4.5 16.5"/></svg>
                             Polar Area
                         </button>
-                        <button type="button" data-type="pointChange" class="chart-type-btn flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition-all">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" stroke-linejoin="round" d="M3 20V8h5v12zm7-12V4h5v4zm7 12V12h5v8z"/></svg>
-                            Point Change
-                        </button>
                     </div>
                 </div>
 
@@ -148,7 +144,7 @@
                     </div>
 
                     <p id="point-change-help" class="hidden text-xs text-slate-600">
-                        Enter signed changes in order. For example, 44 then -15 gives a running total of 29.
+                        Line plots the running total. Enter 44 then -15 to plot 44 and 29.
                     </p>
                     <div class="space-y-2" id="data-rows-container">
                         <!-- Dynamic rows injected by JS -->
@@ -389,11 +385,12 @@
                 const raw = localStorage.getItem(SAVE_KEY);
                 if (raw) {
                     const saved = JSON.parse(raw);
-                    const types = ['bar', 'line', 'pie', 'doughnut', 'radar', 'polarArea', 'pointChange'];
+                    const types = ['bar', 'line', 'pie', 'doughnut', 'radar', 'polarArea'];
                     if (saved && Array.isArray(saved.rows) && saved.rows.length &&
                         saved.rows.every(row => row && typeof row.label === 'string' && Number.isFinite(row.value))) {
                         state.rows = saved.rows.map(row => ({ label: row.label, value: row.value }));
-                        if (types.includes(saved.type)) state.type = saved.type;
+                        if (saved.type === 'pointChange') state.type = 'line';
+                        else if (types.includes(saved.type)) state.type = saved.type;
                         if (Object.prototype.hasOwnProperty.call(COLOR_THEMES, saved.theme)) state.theme = saved.theme;
                         for (const key of ['title', 'datasetLabel']) {
                             if (typeof saved[key] === 'string') state[key] = saved[key];
@@ -548,25 +545,16 @@
             const labels = state.rows.map(r => r.label || 'Untitled');
             const values = state.rows.map(r => r.value);
 
-            const isPointChange = state.type === 'pointChange';
-            document.getElementById('point-change-help').classList.toggle('hidden', !isPointChange);
+            const isLine = state.type === 'line';
+            document.getElementById('point-change-help').classList.toggle('hidden', !isLine);
             let running = 0;
-            const ranges = values.map(value => {
-                const start = running;
-                running += value;
-                return [start, running];
-            });
-            const finalTotal = running;
-            if (isPointChange) {
-                ranges.push([0, finalTotal]);
-                labels.push('Total');
-            }
+            const runningValues = values.map(value => (running += value));
 
             // Update header stats
             const total = values.reduce((sum, v) => sum + (Number(v) || 0), 0);
             document.getElementById('preview-heading').textContent = state.title || 'Untitled Chart';
             document.getElementById('preview-stats').textContent =
-                `${state.rows.length} data point${state.rows.length === 1 ? '' : 's'} • ${isPointChange ? 'Running total' : 'Total'}: ${total.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+                `${state.rows.length} data point${state.rows.length === 1 ? '' : 's'} • ${isLine ? 'Running total' : 'Total'}: ${total.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
             // Destroy existing chart before creating a new one
             if (chartInstance) {
@@ -575,8 +563,6 @@
 
             const isCircular = ['pie', 'doughnut', 'polarArea'].includes(state.type);
             const isRadar = state.type === 'radar';
-            const isLine = state.type === 'line';
-
             const bgColors = state.rows.map((_, i) => palette[i % palette.length]);
             const borderColors = isLine || isRadar
                 ? palette[0]
@@ -584,10 +570,8 @@
 
             const datasetConfig = {
                 label: state.datasetLabel || 'Dataset',
-                data: isPointChange ? ranges : values,
-                backgroundColor: isPointChange
-                    ? [...values.map(value => value < 0 ? "#e11d48" : palette[0]), "#059669"]
-                    : isLine
+                data: isLine ? runningValues : values,
+                backgroundColor: isLine
                     ? hexToRgba(palette[0], state.fillArea ? 0.16 : 0)
                     : isRadar
                         ? hexToRgba(palette[0], state.fillArea ? 0.22 : 0)
@@ -596,7 +580,7 @@
                             : bgColors,
                 borderColor: isCircular ? '#ffffff' : borderColors,
                 borderWidth: isCircular ? 2 : (isLine || isRadar ? 2.5 : 0),
-                borderRadius: state.type === 'bar' || isPointChange ? 6 : 0,
+                borderRadius: state.type === 'bar' ? 6 : 0,
                 tension: (isLine || isRadar) && state.smoothCurve ? 0.38 : 0,
                 fill: (isLine || isRadar) ? state.fillArea : false,
                 pointBackgroundColor: '#ffffff',
@@ -627,25 +611,7 @@
             }
 
             chartInstance = new Chart(ctx, {
-                type: isPointChange ? 'bar' : state.type,
-                plugins: isPointChange ? [{
-                    id: 'pointChangeConnectors',
-                    afterDatasetsDraw(chart) {
-                        const bars = chart.getDatasetMeta(0).data;
-                        const ctx = chart.ctx;
-                        ctx.save();
-                        ctx.strokeStyle = '#94a3b8';
-                        ctx.setLineDash([4, 3]);
-                        for (let i = 0; i < bars.length - 1; i++) {
-                            const y = chart.scales.y.getPixelForValue(ranges[i][1]);
-                            ctx.beginPath();
-                            ctx.moveTo(bars[i].x + bars[i].width / 2, y);
-                            ctx.lineTo(bars[i + 1].x - bars[i + 1].width / 2, y);
-                            ctx.stroke();
-                        }
-                        ctx.restore();
-                    }
-                }] : [],
+                type: state.type,
                 data: {
                     labels,
                     datasets: [datasetConfig]
@@ -667,12 +633,11 @@
                             }
                         },
                         tooltip: {
-                            callbacks: isPointChange ? {
+                            callbacks: isLine ? {
                                 label(context) {
-                                    const i = context.dataIndex;
-                                    if (i === values.length) return 'Total: ' + finalTotal;
-                                    const change = values[i];
-                                    return 'Change: ' + (change > 0 ? '+' : '') + change + ' • Running total: ' + ranges[i][1];
+                                    const change = values[context.dataIndex];
+                                    return 'Total: ' + runningValues[context.dataIndex] +
+                                        ' (change: ' + (change > 0 ? '+' : '') + change + ')';
                                 }
                             } : {},
                             backgroundColor: '#0f172a',
